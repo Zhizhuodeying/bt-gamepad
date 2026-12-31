@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  布局原则：
+  1. 手柄区是全屏第一层，吃满整个屏幕；配置面板与触发条是叠加层，不占布局高度。
+  2. 每一栏内部用 layout_weight 按屏高均分行，按钮在行内居中 —— 屏幕再矮也不会溢出、不会按不到。
+  3. 配置类控件默认 GONE，点左上角小胶囊才展开；面板内部套 ScrollView，
+     内容再多也只滚动、不撑破横屏高度。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <!-- ================= 全屏手柄区 ================= -->
+    <LinearLayout
+        android:id="@+id/gamepadRoot"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:baselineAligned="false"
+        android:splitMotionEvents="true">
+
+        <!-- 左摇杆：整栏都是触控区 -->
+        <com.example.btgamepad.JoystickView
+            android:id="@+id/stickL"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <!-- 左中栏：十字键 + 四个小功能键 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:splitMotionEvents="true">
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center" android:splitMotionEvents="true">
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <Button android:id="@+id/dpUp" style="@style/PadKey" android:text="▲" />
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center" android:splitMotionEvents="true">
+                <Button android:id="@+id/dpLeft" style="@style/PadKey" android:text="◀" />
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <Button android:id="@+id/dpRight" style="@style/PadKey" android:text="▶" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center" android:splitMotionEvents="true">
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <Button android:id="@+id/dpDown" style="@style/PadKey" android:text="▼" />
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center" android:splitMotionEvents="true">
+                <Button android:id="@+id/btnSelect" style="@style/SmallKey" android:text="SEL" />
+                <Button android:id="@+id/btnL3" style="@style/SmallKey" android:text="L3" />
+                <Button android:id="@+id/btnR3" style="@style/SmallKey" android:text="R3" />
+                <Button android:id="@+id/btnStart" style="@style/SmallKey" android:text="STA" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 右中栏：肩键 + ABXY + HOME -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:splitMotionEvents="true">
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center" android:splitMotionEvents="true">
+                <Button android:id="@+id/btnL2" style="@style/SmallKey" android:text="L2" />
+                <Button android:id="@+id/btnL1" style="@style/SmallKey" android:text="L1" />
+                <Button android:id="@+id/btnR1" style="@style/SmallKey" android:text="R1" />
+                <Button android:id="@+id/btnR2" style="@style/SmallKey" android:text="R2" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center" android:splitMotionEvents="true">
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <Button android:id="@+id/btnY" style="@style/PadKey" android:text="Y" />
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <Button android:id="@+id/btnX" style="@style/PadKey" android:text="X" />
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center" android:splitMotionEvents="true">
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <Button android:id="@+id/btnA" style="@style/PadKey" android:text="A" />
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <Button android:id="@+id/btnB" style="@style/PadKey" android:text="B" />
+                <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal" android:gravity="center" android:splitMotionEvents="true">
+                <Button
+                    android:id="@+id/btnHome"
+                    style="@style/SmallKey"
+                    android:layout_width="90dp"
+                    android:layout_weight="0"
+                    android:text="HOME" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 右摇杆 -->
+        <com.example.btgamepad.JoystickView
+            android:id="@+id/stickR"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <!-- ================= 左上角触发胶囊（隐藏式配置开关） ================= -->
+    <TextView
+        android:id="@+id/miniStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/status_pill"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:text="设置 ▾  ·  初始化…"
+        android:textColor="@color/hint"
+        android:textSize="11sp" />
+
+    <!-- ================= 配置面板（默认隐藏，内部可滚动） ================= -->
+    <LinearLayout
+        android:id="@+id/configPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginTop="40dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/panel_bg"
+        android:clickable="true"
+        android:elevation="8dp"
+        android:orientation="vertical"
+        android:padding="10dp"
+        android:visibility="gone">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="false">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/diag"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="正在读取蓝牙状态…"
+                    android:textColor="@color/blue"
+                    android:textSize="11sp"
+                    android:paddingBottom="4dp" />
+
+                <TextView
+                    android:id="@+id/statusFull"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="正在初始化蓝牙 HID…"
+                    android:textColor="@color/pink"
+                    android:textSize="13sp"
+                    android:paddingBottom="6dp" />
+
+                <Spinner
+                    android:id="@+id/hostSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:background="@color/card"
+                    android:padding="6dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+
+                    <Button android:id="@+id/btnDiscover" style="@style/SmallKey" android:layout_height="40dp" android:text="发现" />
+                    <Button android:id="@+id/btnConnect" style="@style/SmallKey" android:layout_height="40dp" android:text="连接" />
+                    <Button android:id="@+id/btnRefresh" style="@style/SmallKey" android:layout_height="40dp" android:text="刷新" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <Button android:id="@+id/btnBtSettings" style="@style/SmallKey" android:layout_height="40dp" android:text="蓝牙" />
+                    <Button android:id="@+id/btnStop" style="@style/SmallKey" android:layout_height="40dp" android:text="重置" />
+                    <Button android:id="@+id/btnToggle" style="@style/SmallKey" android:layout_height="40dp" android:text="收起 ▴" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/report"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:text="80 80 80 80 08 00 00"
+                    android:textColor="@color/blue"
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="HID Input Report · X Y Rx Ry Hat Btn1-8 Btn9-16"
+                    android:textColor="@color/hint"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="排障：列表显示「手机/其他设备」是 CoD 限制，APP 改不了；看设备管理器是否出现「HID 游戏控制器」。改版后必须先在电脑端删除旧配对再重配（Windows 缓存描述符）。若一直「与主机断开」：手机端「连接」常无效，HID 由电脑端主导 —— 在电脑蓝牙设备里点连接，或删除重配；也可点「重置」重建注册。使用期间别切后台/锁屏。"
+                    android:textColor="@color/hint"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="连接事件日志（最近 16 条）"
+                    android:textColor="@color/pink"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/logView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:background="@color/card"
+                    android:fontFamily="monospace"
+                    android:lineSpacingExtra="2dp"
+                    android:minHeight="110dp"
+                    android:padding="6dp"
+                    android:text="（等待事件）"
+                    android:textColor="@color/hint"
+                    android:textSize="10sp" />
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+
+</FrameLayout>

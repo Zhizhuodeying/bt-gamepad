@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>蓝牙虚拟手柄 · 原理与可交互原型</title>
+<style>
+  :root{--bg:#0E1520;--card:#16233A;--card2:#1B2B40;--line:#2C4260;--text:#EAF4FF;--dim:#8FA6C0;--pink:#F7B8CE;--blue:#8FCBEA}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;padding:20px}
+  h1{font-size:20px;margin:0 0 4px;font-weight:600}
+  h2{font-size:15px;margin:0 0 12px;font-weight:600;color:var(--blue)}
+  h3{font-size:14px;margin:18px 0 6px;font-weight:600;color:var(--pink)}
+  p{margin:6px 0}
+  header{max-width:1080px;margin:0 auto 18px}
+  header p{color:var(--dim);font-size:13px}
+  main{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .pad{display:grid;grid-template-columns:1fr 1fr 1.15fr 1fr;gap:10px;align-items:center;min-height:230px}
+  .col{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .lbl{font-size:11px;color:var(--dim);text-align:center}
+  .stick{width:130px;height:130px;border-radius:50%;background:var(--card2);border:2px solid var(--blue);position:relative;touch-action:none;cursor:grab}
+  .stick:active{cursor:grabbing}
+  .knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--pink);border:2px solid #fff;transition:transform .04s linear}
+  .stick::before,.stick::after{content:"";position:absolute;background:var(--line)}
+  .stick::before{left:10%;right:10%;top:50%;height:1px}
+  .stick::after{top:10%;bottom:10%;left:50%;width:1px}
+  .key{background:var(--card2);border:1px solid var(--blue);color:var(--text);border-radius:50%;width:46px;height:46px;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;user-select:none;touch-action:none;transition:background .08s}
+  .key.small{width:auto;height:32px;border-radius:16px;padding:0 10px;font-size:11px}
+  .key.on{background:var(--pink);color:#0E1520;border-color:#fff}
+  .dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:2px;justify-content:center}
+  .dpad .key{width:44px;height:44px}
+  .shoulders,.sys{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .face{display:grid;grid-template-columns:repeat(2,52px);grid-template-rows:repeat(2,52px);gap:8px;justify-content:center}
+  .face .key{width:52px;height:52px;font-size:14px}
+  .row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .hexline{font:20px/1.4 ui-monospace,Consolas,monospace;letter-spacing:2px;color:var(--blue);background:#0B1220;border:1px solid var(--line);border-radius:8px;padding:12px;text-align:center;margin-bottom:12px}
+  .bytes{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .byte{background:#0B1220;border:1px solid var(--line);border-radius:8px;padding:8px 2px;text-align:center;transition:border-color .15s}
+  .byte.changed{border-color:var(--pink)}
+  .byte span{display:block;font-size:10px;color:var(--dim)}
+  .byte b{display:block;font:16px ui-monospace,Consolas,monospace;color:var(--text);margin:2px 0}
+  .byte small{display:block;font-size:9px;color:var(--dim);line-height:1.2}
+  .wifi{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  input{flex:1;min-width:180px;background:#0B1220;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font-size:12px}
+  button{background:var(--card2);border:1px solid var(--blue);color:var(--text);border-radius:8px;padding:8px 14px;font-size:12px;cursor:pointer}
+  button:hover{border-color:var(--pink)}
+  .tag{font-size:11px;color:var(--dim);align-self:center}
+  .note{font-size:12px;color:var(--dim);margin-top:12px;border-left:2px solid var(--pink);padding-left:10px}
+  .explain{max-width:1080px;margin:14px auto 40px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 22px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .step{padding-left:22px;position:relative;margin:6px 0;color:var(--dim);font-size:13px}
+  .step b{color:var(--text);font-weight:600}
+  .step::before{content:"";position:absolute;left:0;top:9px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+  code{background:#0B1220;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:12px ui-monospace,Consolas,monospace;color:var(--pink)}
+  ul{margin:6px 0;padding-left:20px;color:var(--dim);font-size:13px}
+  li{margin:4px 0}
+  .warn{color:var(--pink)}
+  @media(max-width:820px){main{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.pad{grid-template-columns:1fr 1fr;row-gap:18px}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>蓝牙虚拟手柄 · 原理与可交互原型</h1>
+  <p>拖摇杆、按按钮，右边会实时生成那条真正通过蓝牙发出去的 7 字节 HID 报告。</p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>虚拟手柄（可触摸 / 可键盘）</h2>
+    <div class="pad">
+      <div class="col">
+        <div class="stick" id="stickL"><div class="knob"></div></div>
+        <span class="lbl">左摇杆 · WASD</span>
+      </div>
+
+      <div class="col">
+        <div class="dpad">
+          <div></div><div class="key" data-dir="0">▲</div><div></div>
+          <div class="key" data-dir="3">◀</div><div></div><div class="key" data-dir="1">▶</div>
+          <div></div><div class="key" data-dir="2">▼</div><div></div>
+        </div>
+        <div class="row">
+          <div class="key small" data-bit="8">SEL</div>
+          <div class="key small" data-bit="10">L3</div>
+          <div class="key small" data-bit="11">R3</div>
+          <div class="key small" data-bit="9">STA</div>
+        </div>
+        <span class="lbl">十字键 · 方向键</span>
+      </div>
+
+      <div class="col">
+        <div class="shoulders">
+          <div class="key small" data-bit="6">L2</div>
+          <div class="key small" data-bit="4">L1</div>
+          <div class="key small" data-bit="5">R1</div>
+          <div class="key small" data-bit="7">R2</div>
+        </div>
+        <div class="face">
+          <div class="key" data-bit="3">Y</div>
+          <div class="key" data-bit="2">X</div>
+          <div class="key" data-bit="0">A</div>
+          <div class="key" data-bit="1">B</div>
+        </div>
+        <div class="sys"><div class="key small" data-bit="12">HOME</div></div>
+      </div>
+
+      <div class="col">
+        <div class="stick" id="stickR"><div class="knob"></div></div>
+        <span class="lbl">右摇杆 · 鼠标视角</span>
+      </div>
+    </div>
+    <p class="note">键盘：WASD 左摇杆 · 方向键 十字键 · Space/J/K/L = A/B/X/Y · Q/E/Z/C = L1/R1/L2/R2 · Tab/Enter/U/O/Esc = SEL/STA/L3/R3/HOME。触摸和键盘别同时按同一个轴。</p>
+  </section>
+
+  <section class="panel">
+    <h2>实时 HID Input Report</h2>
+    <div class="hexline" id="hexline">80 80 80 80 08 00 00</div>
+    <div class="bytes">
+      <div class="byte"><span>B0</span><b>80</b><small>X 左摇杆</small></div>
+      <div class="byte"><span>B1</span><b>80</b><small>Y 左摇杆</small></div>
+      <div class="byte"><span>B2</span><b>80</b><small>Rx 右摇杆</small></div>
+      <div class="byte"><span>B3</span><b>80</b><small>Ry 右摇杆</small></div>
+      <div class="byte"><span>B4</span><b>08</b><small>Hat 十字键</small></div>
+      <div class="byte"><span>B5</span><b>00</b><small>按钮 1-8</small></div>
+      <div class="byte"><span>B6</span><b>00</b><small>按钮 9-16</small></div>
+    </div>
+
+    <div class="wifi">
+      <input id="wsUrl" placeholder="ws://192.168.x.x:8765">
+      <button id="wsBtn">连接电脑</button>
+      <span class="tag" id="wsState">未连接</span>
+    </div>
+    <p class="note">此页是界面与数据原型：浏览器只能当蓝牙「中央设备」，不能把自己注册成 HID 外设。真蓝牙免驱请用 <code>android/</code> 工程；想立刻玩就用上面的 Wi-Fi 模式配 <code>bridge.py</code>。</p>
+  </section>
+</main>
+
+<section class="explain">
+  <div class="grid2">
+    <div>
+      <h3>他到底是怎么做到的</h3>
+      <div class="step"><b>翻转蓝牙角色。</b>手机平时是「主机」（连耳机、连手柄）。Android 9（API 28）开放了 <code>BluetoothHidDevice</code>，APP 用它把手机注册成「外设」，对外宣称自己是一台蓝牙手柄。</div>
+      <div class="step"><b>交一份设备说明书。</b>调用 <code>registerApp()</code> 时提交 SDP 记录和一段二进制 <b>HID 报告描述符</b>，声明「4 个摇杆轴 + 十字键 + 16 个按钮，报文 7 字节」。</div>
+      <div class="step"><b>不停发报文。</b>屏幕虚拟摇杆把触摸归一化成 -1..1，映射成 0..255，按钮按下置位；每 20ms 用 <code>sendReport()</code> 经蓝牙 L2CAP 中断通道发一次。</div>
+      <div class="step"><b>接收端免驱。</b>Windows / macOS / Linux / Android TV 自带 HID 驱动，配对后按描述符解析字节，游戏只看到一台普通手柄，<b>不需要装任何软件</b> —— 这就是「只要装这个 APP」的真相。</div>
+
+      <h3>硬性限制（踩坑清单）</h3>
+      <ul>
+        <li class="warn">只有 Android 9+ 能当 HID 外设；部分国产深度定制 ROM 阉割了这个 profile，会直接注册失败。</li>
+        <li class="warn">iOS 做不到：系统不允许第三方 APP 把 iPhone 注册成 HID 外设，所以这类 APP 几乎只有安卓版。</li>
+        <li>注册期间系统的 HID Host 服务被禁用，手机暂时连不了别的蓝牙手柄；同一时刻只允许一个 APP 注册。</li>
+        <li>APP 退到后台 / 息屏，系统会自动注销注册 —— 手柄界面必须保持前台、屏幕常亮。</li>
+        <li>一台手机同一时间只服务一个主机；实际延迟约 20-50ms，竞技类游戏够呛。</li>
+        <li>普通 HID 方案连不上 Nintendo Switch，它需要额外的加密握手（JoyDroid 那类 APP 专门做了逆向）。</li>
+      </ul>
+    </div>
+
+    <div>
+      <h3>路线 A · 真蓝牙（免驱，推荐）</h3>
+      <div class="step">用 Android Studio 打开 <code>android/</code> 目录，等 Gradle 同步完成。</div>
+      <div class="step">准备一台 <b>Android 9 或更高</b> 的真机，打开 USB 调试，点 Run 安装（模拟器不行，没有真实蓝牙栈）。</div>
+      <div class="step">APP 里授予蓝牙权限，状态栏出现「HID 设备已注册」即成功；若提示拿不到 profile，说明这台 ROM 不支持。</div>
+      <div class="step">点「可被发现」，然后在电脑 / 电视 / 平板的蓝牙设置里搜索 <code>BT Gamepad</code> 并配对。</div>
+      <div class="step">打开任意支持手柄的游戏，手机屏幕就是手柄。之后重连可在下拉框选已配对主机点「连接」。</div>
+      <p style="color:var(--dim);font-size:12px">核心文件：<code>HidDescriptor.kt</code>（描述符 + 报文打包）、<code>HidGamepad.kt</code>（注册 / 配对 / 发包）、<code>MainActivity.kt</code> + <code>JoystickView.kt</code>（界面与输入）。</p>
+
+      <h3>路线 B · 今晚就能玩（Wi-Fi 转发）</h3>
+      <div class="step">电脑执行 <code>pip install pynput websockets</code>，再 <code>python bridge.py</code>。</div>
+      <div class="step">记下终端打印的 <code>ws://地址:8765</code>；手机和电脑连<b>同一个 Wi-Fi</b>。</div>
+      <div class="step">手机浏览器打开本页，把地址填进右上角输入框，点「连接电脑」。</div>
+      <div class="step">现在触摸手柄或敲键盘，<code>bridge.py</code> 会把 7 字节报文翻译成按键 + 鼠标移动注入系统，直接控制游戏。</div>
+      <p style="color:var(--dim);font-size:12px">这是应用层转发，接收端要装脚本、走局域网；好处是不受 Android 版本 / ROM 限制，改键位只改 <code>BUTTON_KEYS</code> 字典就行。</p>
+
+      <h3>两条路线的本质区别</h3>
+      <ul>
+        <li>路线 A：手机 = 蓝牙外设，数据走 HID profile，接收端系统驱动直接收 —— 免驱、跨平台、低延迟。</li>
+        <li>路线 B：手机 = 网页客户端，数据走 WebSocket，接收端自己注入按键 —— 好改、好调试、但要在电脑端跑脚本。</li>
+        <li>两者<b>共用同一套 7 字节报文格式</b>，所以这个网页原型可以直接拿来验证按键映射对不对。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+const S = {x:0, y:0, rx:0, ry:0, hat:8, buttons:0};
+const dpad = [false,false,false,false];
+const bytes = Array.from(document.querySelectorAll('.byte'));
+const hexline = document.getElementById('hexline');
+let last = [128,128,128,128,8,0,0];
+let ws = null;
+
+const hex = v => v.toString(16).padStart(2,'0').toUpperCase();
+const axis = v => Math.max(0, Math.min(255, Math.round(128 + Math.max(-1, Math.min(1, v)) * 127)));
+const report = () => [axis(S.x), axis(S.y), axis(S.rx), axis(S.ry), S.hat, S.buttons & 255, (S.buttons >> 8) & 255];
+
+function setBtn(bit, down){
+  if(down) S.buttons |= (1 << bit);
+  else S.buttons &= ~(1 << bit);
+  const el = document.querySelector('[data-bit="' + bit + '"]');
+  if(el) el.classList.toggle('on', down);
+}
+
+function updateHat(){
+  const u=dpad[0], r=dpad[1], d=dpad[2], l=dpad[3];
+  S.hat = (u&&r)?1 : (r&&d)?3 : (d&&l)?5 : (l&&u)?7 : u?0 : r?2 : d?4 : l?6 : 8;
+  document.querySelectorAll('[data-dir]').forEach((el,i)=>el.classList.toggle('on', dpad[i]));
+}
+
+function bindStick(id, kx, ky){
+  const el = document.getElementById(id);
+  const knob = el.querySelector('.knob');
+  let active = false;
+  function move(cx, cy){
+    const r = el.getBoundingClientRect();
+    const rad = Math.min(r.width, r.height)/2 - 14;
+    let dx = (cx - (r.left + r.width/2))/rad;
+    let dy = (cy - (r.top + r.height/2))/rad;
+    const len = Math.hypot(dx, dy);
+    if(len > 1){ dx /= len; dy /= len; }
+    knob.style.transform = 'translate(' + (dx*rad) + 'px,' + (dy*rad) + 'px)';
+    S[kx] = dx; S[ky] = dy;
+  }
+  el.addEventListener('pointerdown', e=>{ active=true; el.setPointerCapture(e.pointerId); move(e.clientX,e.clientY); e.preventDefault(); });
+  el.addEventListener('pointermove', e=>{ if(active) move(e.clientX,e.clientY); });
+  const up = ()=>{ active=false; knob.style.transform='translate(0,0)'; S[kx]=0; S[ky]=0; };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+}
+bindStick('stickL','x','y');
+bindStick('stickR','rx','ry');
+
+document.querySelectorAll('[data-bit]').forEach(el=>{
+  const bit = +el.dataset.bit;
+  el.addEventListener('pointerdown', e=>{ el.setPointerCapture(e.pointerId); setBtn(bit,true); e.preventDefault(); });
+  const up = ()=>setBtn(bit,false);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+});
+
+document.querySelectorAll('[data-dir]').forEach(el=>{
+  const i = +el.dataset.dir;
+  el.addEventListener('pointerdown', e=>{ el.setPointerCapture(e.pointerId); dpad[i]=true; updateHat(); e.preventDefault(); });
+  const up = ()=>{ dpad[i]=false; updateHat(); };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+});
+
+const AXIS = {KeyW:['y',-1],KeyS:['y',1],KeyA:['x',-1],KeyD:['x',1]};
+const BTN  = {Space:0,KeyJ:1,KeyK:2,KeyL:3,KeyQ:4,KeyE:5,KeyZ:6,KeyC:7,Tab:8,Enter:9,KeyU:10,KeyO:11,Escape:12};
+const DIR  = {ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3};
+
+document.addEventListener('keydown', e=>{
+  if(e.repeat) return;
+  if(AXIS[e.code]){ const a=AXIS[e.code]; S[a[0]]=a[1]; e.preventDefault(); return; }
+  if(BTN[e.code] !== undefined){ setBtn(BTN[e.code],true); e.preventDefault(); return; }
+  if(DIR[e.code] !== undefined){ dpad[DIR[e.code]]=true; updateHat(); e.preventDefault(); }
+});
+document.addEventListener('keyup', e=>{
+  if(AXIS[e.code]){ S[AXIS[e.code][0]]=0; return; }
+  if(BTN[e.code] !== undefined){ setBtn(BTN[e.code],false); return; }
+  if(DIR[e.code] !== undefined){ dpad[DIR[e.code]]=false; updateHat(); }
+});
+
+function frame(){
+  const r = report();
+  r.forEach((v,i)=>{
+    bytes[i].querySelector('b').textContent = hex(v);
+    bytes[i].classList.toggle('changed', v !== last[i]);
+  });
+  hexline.textContent = r.map(hex).join(' ');
+  last = r;
+  if(ws && ws.readyState === 1){
+    try{ ws.send(JSON.stringify({r:r})); }catch(err){}
+  }
+}
+setInterval(frame, 20);
+
+const wsUrl = document.getElementById('wsUrl');
+const wsBtn = document.getElementById('wsBtn');
+const wsState = document.getElementById('wsState');
+const state = t => wsState.textContent = t;
+
+wsBtn.addEventListener('click', ()=>{
+  if(ws && ws.readyState === 1){ ws.close(); return; }
+  const url = wsUrl.value.trim();
+  if(!url){ state('先填 bridge.py 打印的地址'); return; }
+  try{ ws = new WebSocket(url); }catch(err){ state('地址不合法'); return; }
+  state('连接中…');
+  ws.onopen  = ()=>{ state('已连接 · 50Hz 发送中'); wsBtn.textContent='断开'; };
+  ws.onclose = ()=>{ state('未连接'); wsBtn.textContent='连接电脑'; };
+  ws.onerror = ()=>state('失败：检查 bridge.py 是否运行 / IP 是否正确');
+});
+</script>
+
+</body>
+</html>

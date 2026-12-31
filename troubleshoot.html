@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BT Gamepad · 蓝牙识别与掉线排障</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:28px 18px 60px;background:#080d14;color:#EAF4FF;
+ font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+ display:flex;flex-direction:column;align-items:center;gap:18px}
+.wrap{width:100%;max-width:820px;display:flex;flex-direction:column;gap:18px}
+h1{font-size:20px;font-weight:650;margin:0;letter-spacing:.3px}
+.lead{font-size:13px;color:#7E93AC;line-height:1.9;margin:-8px 0 0}
+.lead b{color:#F7B8CE;font-weight:600}.lead i{color:#8FCBEA;font-style:normal}
+.card{background:#111b29;border:1px solid #2B3D55;border-radius:14px;padding:18px 20px}
+.card h2{font-size:14px;font-weight:650;margin:0 0 12px;display:flex;align-items:center;gap:9px}
+.num{display:inline-flex;width:21px;height:21px;border-radius:6px;align-items:center;justify-content:center;
+ background:rgba(143,203,234,.14);border:1px solid rgba(143,203,234,.42);color:#8FCBEA;font-size:11px;flex:none}
+.tag{font-size:10px;padding:2px 8px;border-radius:20px;margin-left:auto;font-weight:500}
+.tag.fix{background:rgba(143,203,234,.12);border:1px solid rgba(143,203,234,.4);color:#8FCBEA}
+.tag.hard{background:rgba(247,184,206,.12);border:1px solid rgba(247,184,206,.4);color:#F7B8CE}
+.tag.act{background:rgba(180,235,190,.10);border:1px solid rgba(180,235,190,.35);color:#B4EBC0}
+p{font-size:12.5px;color:#A9BCD2;line-height:1.95;margin:0 0 10px}
+p:last-child{margin-bottom:0}
+b{color:#EAF4FF;font-weight:600}.pink{color:#F7B8CE}.blue{color:#8FCBEA}.green{color:#B4EBC0}
+code{font-family:ui-monospace,Consolas,monospace;background:#0a1220;border:1px solid #24354D;
+ border-radius:4px;padding:1px 5px;color:#8FCBEA;font-size:11.5px}
+ol{margin:0;padding-left:20px}
+li{font-size:12.5px;color:#A9BCD2;line-height:2;margin-bottom:6px}
+li::marker{color:#8FCBEA;font-weight:600}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}
+.steps li{counter-increment:s;position:relative;padding:12px 14px 12px 48px;margin:0;
+ background:#0d1624;border:1px solid #24354D;border-radius:10px;font-size:12.5px;line-height:1.85}
+.steps li::before{content:counter(s);position:absolute;left:12px;top:12px;width:24px;height:24px;
+ border-radius:7px;background:rgba(247,184,206,.14);border:1px solid rgba(247,184,206,.45);
+ color:#F7B8CE;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:650}
+.warn{background:rgba(247,184,206,.07);border:1px solid rgba(247,184,206,.35);border-radius:10px;
+ padding:12px 14px;font-size:12px;color:#F7B8CE;line-height:1.9;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #24354D;line-height:1.7;vertical-align:top}
+th{color:#8FCBEA;font-weight:600;font-size:11px;letter-spacing:.5px}
+td:first-child{color:#EAF4FF;font-family:ui-monospace,Consolas,monospace;font-size:11px;white-space:nowrap}
+td:last-child{color:#A9BCD2}
+.foot{font-size:11px;color:#5C7089;text-align:center;line-height:1.9;max-width:760px}
+svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>蓝牙识别成「手机 / 其他设备」+ 老掉线 · 排障</h1>
+<p class="lead">这是<b>两件互不相干的事</b>叠在一起：显示成什么是 <i>Class of Device</i> 决定的（<b>改不了，正常的</b>）；能不能变成手柄是 <i>SDP + 报告描述符</i> 决定的（<b>我上一版写错了，已修</b>）。再加上 Windows 会<b>缓存旧描述符</b>，所以必须按下面的顺序重来一次。</p>
+
+<div class="card">
+  <h2><span class="num">1</span> 两条独立链路，别混为一谈 <span class="tag hard">一条是硬限制</span></h2>
+  <svg viewBox="0 0 680 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CoD 与 SDP 两条独立链路示意图">
+    <defs>
+      <marker id="ap" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#F7B8CE"/></marker>
+      <marker id="ab" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#8FCBEA"/></marker>
+    </defs>
+    <text x="8" y="20" fill="#F7B8CE" font-size="12" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-weight="600">链路 A · 发现列表显示什么</text>
+    <text x="8" y="37" fill="#7E93AC" font-size="10.5" font-family="PingFang SC,Microsoft YaHei,sans-serif">由手机蓝牙适配器硬件属性决定，APP 无权修改</text>
+    <rect x="8" y="48" width="180" height="46" rx="9" fill="#1a1424" stroke="#F7B8CE" stroke-opacity=".55"/>
+    <text x="98" y="68" fill="#EAF4FF" font-size="11.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">Class of Device</text>
+    <text x="98" y="84" fill="#F7B8CE" font-size="10.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">Major = 电话类（手机）</text>
+    <line x1="192" y1="71" x2="232" y2="71" stroke="#F7B8CE" stroke-width="1.5" marker-end="url(#ap)"/>
+    <rect x="238" y="48" width="170" height="46" rx="9" fill="#1a1424" stroke="#F7B8CE" stroke-opacity=".55"/>
+    <text x="323" y="68" fill="#EAF4FF" font-size="11.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">Windows 蓝牙发现列表</text>
+    <text x="323" y="84" fill="#7E93AC" font-size="10.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">按 CoD 分类显示图标</text>
+    <line x1="412" y1="71" x2="452" y2="71" stroke="#F7B8CE" stroke-width="1.5" marker-end="url(#ap)"/>
+    <rect x="458" y="48" width="214" height="46" rx="9" fill="#241a26" stroke="#F7B8CE" stroke-opacity=".8"/>
+    <text x="565" y="68" fill="#F7B8CE" font-size="12" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-weight="600">「手机」/「其他设备」</text>
+    <text x="565" y="84" fill="#7E93AC" font-size="10.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">正常现象 ≠ 配对失败</text>
+
+    <line x1="8" y1="115" x2="672" y2="115" stroke="#2B3D55" stroke-dasharray="4 4"/>
+    <text x="340" y="132" fill="#5C7089" font-size="10.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">配对成功之后才走下面这条 · 与上面的显示无关</text>
+
+    <text x="8" y="158" fill="#8FCBEA" font-size="12" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-weight="600">链路 B · 会不会变成手柄</text>
+    <text x="8" y="175" fill="#7E93AC" font-size="10.5" font-family="PingFang SC,Microsoft YaHei,sans-serif">由 APP 注册时提交的 SDP 记录决定，本版已修正</text>
+    <rect x="8" y="186" width="180" height="46" rx="9" fill="#101c2a" stroke="#8FCBEA" stroke-opacity=".55"/>
+    <text x="98" y="206" fill="#EAF4FF" font-size="11.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">registerApp(SDP)</text>
+    <text x="98" y="222" fill="#8FCBEA" font-size="10.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">Subclass = GAMEPAD</text>
+    <line x1="192" y1="209" x2="232" y2="209" stroke="#8FCBEA" stroke-width="1.5" marker-end="url(#ab)"/>
+    <rect x="238" y="186" width="170" height="46" rx="9" fill="#101c2a" stroke="#8FCBEA" stroke-opacity=".55"/>
+    <text x="323" y="206" fill="#EAF4FF" font-size="11.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">报告描述符</text>
+    <text x="323" y="222" fill="#7E93AC" font-size="10.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">Game Pad · 7 字节报文</text>
+    <line x1="412" y1="209" x2="452" y2="209" stroke="#8FCBEA" stroke-width="1.5" marker-end="url(#ab)"/>
+    <rect x="458" y="186" width="214" height="46" rx="9" fill="#10202e" stroke="#8FCBEA" stroke-opacity=".8"/>
+    <text x="565" y="206" fill="#8FCBEA" font-size="12" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-weight="600">HID 游戏控制器</text>
+    <text x="565" y="222" fill="#7E93AC" font-size="10.5" text-anchor="middle" font-family="PingFang SC,Microsoft YaHei,sans-serif">设备管理器里能看到</text>
+  </svg>
+  <p style="margin-top:12px">改链路 A 需要 <code>BluetoothAdapter.setBluetoothClass()</code> 和 <code>BLUETOOTH_PRIVILEGED</code> 系统签名权限 —— 只有手机厂商 / 系统应用拿得到，<b>第三方 APP 一律拿不到</b>。所以所有这类 APP 在电脑发现列表里都会显示成手机，这不是 bug。<b>真正判断成功的地方是设备管理器，不是发现列表。</b></p>
+</div>
+
+<div class="card">
+  <h2><span class="num">2</span> 我这版修掉的三个真 bug <span class="tag fix">已重新编译</span></h2>
+  <p><b class="blue">① SDP 子类写错了（识别成「其他设备」的主因）</b><br>
+  上一版 <code>registerApp()</code> 填的是 <code>SUBCLASS1_COMBO</code>，含义是「组合键盘 + 鼠标」；但报告描述符声明的是 <code>Usage (Game Pad)</code>。主机按键盘/鼠标去枚举、找不到 boot protocol，就把设备归成未知设备，HID 驱动加载不全。现在改成 Android 专门提供的 <code>SUBCLASS1_NONE | SUBCLASS2_GAMEPAD</code>（0x02），与描述符一致。</p>
+  <p><b class="blue">② 没连上就在疯狂发包（「刚连上就掉」的主因）</b><br>
+  旧代码 50Hz 发包只检查「已注册」和「host 非空」，<b>不检查是否真正建立 HID 连接</b>。配对握手阶段、或断开后残留旧 host 时仍往中断通道写数据，蓝牙栈会判定异常并断开。现在加了 <code>connected</code> 门禁，断开 / 虚拟线缆拔出时立刻清空 host 并停发。</p>
+  <p><b class="blue">③ HID 握手应答不合规</b><br>
+  补上 <code>onSetProtocol</code>；<code>GET_REPORT</code> 只对 Input 类型回真实 7 字节报文、其它类型按规范回 <code>unsupported</code>；<code>SET_REPORT</code> 不再原样回显垃圾数据。不回应这些请求，Windows 会认为设备无响应而断开。</p>
+  <p>另外 APP 左上角「设置」面板里新增了<b>连接事件日志</b>（最近 16 条，带时间戳），profile、注册、连接/断开、发包失败、GET_REPORT、切后台全都会记下来 —— 掉线原因不再靠猜。</p>
+</div>
+
+<div class="card">
+  <h2><span class="num">3</span> 按顺序做这四步，少一步都白搭 <span class="tag act">必须你动手</span></h2>
+  <ol class="steps">
+    <li><b>电脑端先删除旧配对。</b>设置 → 蓝牙和设备 → 设备 → 找到这台手机（名字可能是 HUAWEI/你的机型，也可能是 BT Gamepad）→ 删除设备。设备管理器里如果有残留的「未知设备 /  Bluetooth HID」也一并卸载。<span class="pink">这一步不能跳过。</span></li>
+    <li><b>手机端也取消配对</b>（设置 → 蓝牙 → 已配对设备 → 取消配对），然后把新的 <code>app-debug.apk</code>（7.40 MB）<b>覆盖安装</b>。</li>
+    <li>打开 APP，点左上角「设置」看诊断条：蓝牙开 / <b>HID 已注册 ✓</b> / 连接：未连接。点「发现」→ 弹窗允许。</li>
+    <li>电脑：添加设备 → 蓝牙 → 搜<b>诊断条里那个「本机蓝牙名」</b>（不是 BT Gamepad）→ 配对，手机弹请求点同意。配对完成后看 APP 日志是否出现「已连接主机」。</li>
+  </ol>
+  <div class="warn">⚠ <b>Windows 会在配对那一刻把 HID SDP 与报告描述符缓存进驱动，之后永不刷新。</b>只要改过 APP 版本，就必须「电脑删除设备 → 重新配对」，否则电脑一直拿旧的（错的）子类和描述符去解析，表现出来就是识别错、连上就掉。只在 APP 里点断开/连接是无效的。</div>
+</div>
+
+<div class="card">
+  <h2><span class="num">4</span> 怎么判断「真的成了」 <span class="tag fix">看这里，别看发现列表</span></h2>
+  <p>配对完成后，在电脑上打开 <b>设置 → 蓝牙和设备 → 设备 → 更多设备选项</b> 或 <b>设备管理器</b>：</p>
+  <p>✅ 成功：<b>人机接口设备</b> 里出现 <code>HID-compliant game controller</code> /「符合 HID 标准的游戏控制器」；Win+R 输入 <code>joy.cpl</code> 能看到手柄并按键有反应。<br>
+  ❌ 没成：只有「其他设备 / 未知设备 / 蓝牙 LE 设备」，或者 <code>joy.cpl</code> 里空空如也。</p>
+  <p>APP 日志对照：</p>
+  <table>
+    <tr><th>日志内容</th><th>说明</th></tr>
+    <tr><td>registerApp ✓ 子类=GAMEPAD</td><td>SDP 提交成功，等系统回调</td></tr>
+    <tr><td>HID 设备已注册 ✓</td><td>可以让电脑来搜了</td></tr>
+    <tr><td>已连接主机：xxx → 开始发包</td><td class="green">真正连上了，这时才开始发报文</td></tr>
+    <tr><td>GET_REPORT(input...) → 已回 7 B</td><td class="green">主机在握手，设备正确应答</td></tr>
+    <tr><td>断开 / 拔出虚拟线缆</td><td>链路断了，看诊断条点「连接」重连</td></tr>
+    <tr><td>进入后台 → 系统可能注销 HID 注册</td><td>切出去/锁屏会掉，回来会自动重试；玩的时候保持 APP 在前台</td></tr>
+    <tr><td>连续 10 次 sendReport 返回 false</td><td>链路异常，重连或重新配对</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2><span class="num">5</span> 还剩两个「不是 bug」的坑</h2>
+  <p><b class="pink">游戏不响应 ≠ 手柄没连上。</b>Windows 上多数新游戏只认 <b>XInput</b>（Xbox 手柄），不认通用 HID Gamepad。<code>joy.cpl</code> 有反应但游戏没反应，就是这个问题 —— 用 Steam 的「通用手柄支持」、或 reWASD / Joystick Gremlin 之类工具映射一层即可。老游戏和模拟器一般直接能用。</p>
+  <p><b class="pink">切后台 / 锁屏会掉。</b>Android 会在 APP 退后台时回收 HID Device 槽位，这是系统行为。APP 已保持屏幕常亮并在回前台时自动重注册，但使用期间别切出去、别锁屏。</p>
+  <p>如果按上面四步做完 <code>joy.cpl</code> 仍然空：拿一个能进配对模式的蓝牙耳机让电脑搜一下 —— 耳机搜得到说明蓝牙棒没问题、问题在手机端（看日志）；耳机也搜不到，就是那根 CSR USB 蓝牙棒的微软通用驱动不给力，需要装原厂驱动。</p>
+</div>
+
+<div class="card">
+  <h2><span class="num">6</span> 补充症状：一直「与主机断开」、点「连接」没反应 <span class="tag fix">本版已修</span></h2>
+  <p><b>「已连接」≠ HID 连上。</b>手机系统蓝牙设置里显示的「已连接」是<span class="blue">配对 / ACL 链路层</span>；APP 里的「已连接主机」指的是 <span class="blue">HID profile 层的虚拟线缆</span>。Windows 若没把设备枚举成 HID 游戏控制器，就不会去建立 HID 控制/中断通道 —— 于是手机显示配对成功，APP 却一直显示断开。</p>
+  <p><b>三个连锁原因，都已修：</b></p>
+  <ol>
+    <li><b class="pink">状态回调单点依赖（上一轮引入的回归）</b>：旧版只信 <code>onConnectionStateChanged</code>，而这个回调在部分 ROM 上根本不上报 CONNECTED（AOSP 老问题），于是 <code>connected</code> 永远 false → 一直显示断开、永远不发包。现在改为四信号源：<code>onAppStatusChanged(pluggedDevice)</code>、回调、<code>ACTION_CONNECTION_STATE_CHANGED</code> 广播、以及 <code>sendReport()</code> 返回 true 自愈。未确认连接时每 100ms 试探一次（早期版本是 500ms，太慢会顿一下），一旦发得出去就自动判定已连通并恢复 50Hz。</li>
+    <li><b class="pink">「刷新 / 连接」没反应</b>：系统注销 HID 注册后 <code>proxy</code> 还留着，旧版 <code>start()</code> 的防重入第一行就 return，再也注册不回来。现在注销时释放 profile，且 <code>start()</code> 在 proxy 存在但注册丢失时直接重新 <code>registerApp()</code>；新增「重置」按钮一键重建。</li>
+    <li><b class="pink">手机端 connect 本来就不靠谱</b>：<b>HID 由电脑端（Host）主导</b>建立通道，<code>connect()</code> 返回 true 只代表命令发出、不代表连上；Windows 没加载 HID 驱动时它必然没反应。反复点手机端「连接」是死路。</li>
+  </ol>
+  <div class="warn">⚠ <b>正确做法：让电脑端发起连接，不是手机端。</b>在 Windows 设置 → 蓝牙和设备 → 设备里找到这台手机点「连接」；没反应就删除设备后重新添加（顺带刷新被缓存的旧描述符）。手机端点「重置」重建 HID 注册，然后等电脑连过来。</div>
+  <p><b>看日志判断</b>（面板底部「连接事件日志」）：</p>
+  <table>
+    <tr><th>日志</th><th>含义</th></tr>
+    <tr><td>注册时系统报告已有主机</td><td class="green">其实已经连上了，直接玩</td></tr>
+    <tr><td>sendReport 成功 → 自动判定链路已连通</td><td class="green">回调没上报，但发包自愈成功，已恢复</td></tr>
+    <tr><td>收到 HID 连接广播：state=2</td><td class="green">广播报 CONNECTED，兜底生效</td></tr>
+    <tr><td>connect(...) 命令发出=true</td><td>只代表命令发出；3 秒后仍未连通就是电脑端没连</td></tr>
+    <tr><td>HID 注册被系统注销</td><td>切后台/系统回收，点「重置」或回前台自动重试</td></tr>
+  </table>
+  <p>新版「连接」按钮会记录你选中的是哪台设备，并在 3 秒后复查真实状态；「注销」已改成「重置」（注销 → 释放 profile → 重新注册）。</p>
+</div>
+
+<div class="card">
+  <h2><span class="num">7</span> 补充症状：手柄「一卡一卡」 <span class="tag fix">本版已修</span></h2>
+  <p><b>先说结论：不是你的操作问题，也不是手机差。</b>人对手感的判断靠的是<span class="blue">抖动（忽快忽慢）</span>，不是平均延迟。固定 50~60ms 的延迟大脑几分钟就能适应；但同一个动作这次 58ms、下次 106ms，就会明显觉得「一顿一顿」。</p>
+  <p>一次按键从手指到游戏里生效，链路大致是：触摸采样 → 等 20ms 轮询 → 主线程排队 → 蓝牙中断通道 → Windows HID 栈 + 游戏采样。<b class="pink">会突然膨胀的只有中间「蓝色」两段，都在我这版代码里</b>；触摸采样、蓝牙无线电、主机与游戏帧属于这条技术路线的物理下限，改不了。</p>
+  <p><b>三个真实根因，全部已修：</b></p>
+  <ol>
+    <li><b class="pink">发包循环跑在主线程（主因）</b>：旧版 20ms 的 <code>Handler(Looper.getMainLooper())</code> 循环和触摸事件、摇杆重绘、每帧 <code>setText</code>、每 0.5s 的蓝牙 binder 调用抢同一条线程。手指连续滑动时消息排队，20ms 漂移成 40~60ms 甚至丢帧。现在发包搬到独立的 <code>HandlerThread("hid-report")</code>，并用绝对时间轴对齐，迟到不会累积成长期漂移。</li>
+    <li><b class="pink">没有即时帧 + 状态撕裂</b>：旧版输入随时改、报文只按 20ms 定时发，按下最多要空等 20ms；而且 <code>GamepadState</code> 的字段被 UI 线程写、发包线程读，可能拼出「新 x + 旧 y」，摇杆自己抖一下。现在输入变化立即补一帧（去抖 8ms、尾部必发，绝不丢掉松手），且所有状态读写走同一把锁、一次取完整快照。</li>
+    <li><b class="pink">断开清 host 造成死锁 + 试探太慢</b>：旧版一收到断开就把 <code>host</code> 清空，但 <code>send()</code> 又必须有目标设备才能试探发包 —— 于是再也自愈不了，链路卡死；加上试探间隔 500ms，恢复时明显顿半秒。现在断开只清 <code>connected</code>、<b>保留 host</b>，重置后还会从已配对列表兜底解析目标，试探间隔降到 <b>100ms</b>。</li>
+  </ol>
+  <div class="warn">⚠ <b>界面更新也一起降频了</b>：诊断里的蓝牙 API 调用改到发包线程算，主线程只在设置面板打开时每 200ms 写一次文字。以前面板隐藏时仍每 20ms <code>setText</code> 一次，是持续的主线程负担。</div>
+  <p><b>现在可以自己量</b>：展开设置面板，诊断末尾多了一项 <code>回报 50Hz · 抖动 ±Xms（峰值 Yms）</code>。</p>
+  <table>
+    <tr><th>抖动读数</th><th>含义</th></tr>
+    <tr><td>±0~3ms，峰值 &lt;10ms</td><td class="green">发包节奏稳，剩下的延迟是链路固有，属正常</td></tr>
+    <tr><td>±8~20ms，峰值 &gt;40ms</td><td>还有别的东西在抢资源或干扰：看下面三条</td></tr>
+    <tr><td>数字一直不刷新 / 发包计数不动</td><td>HID 没连上，回到第 3、6 节按序处理</td></tr>
+  </table>
+  <p><b class="pink">剩下能自己优化的三件事（都不是你操作错）</b>：① 2.4GHz Wi-Fi 和 USB 3.0 会干扰蓝牙，尽量让手机离那根 CSR 蓝牙棒近一点、别隔着金属；② 在系统设置里把本 APP 加入<b>电池优化白名单</b>，避免省电策略给蓝牙栈限速；③ 玩的时候别切后台 / 别锁屏（系统回收 HID 槽位必然掉）。</p>
+  <p>如果抖动读数已经很小、但游戏里还是觉得「不跟手」，那是<span class="blue">链路固有的 40~70ms</span> 或 Steam / reWASD 映射层再加的一层采样，这条路线的上限就在这里 —— 想要有线级手感只能换 2.4G 手柄，这不是 APP 能补的。</p>
+</div>
+
+<p class="foot">本页对应 2026-12-08 最新版 · APK 见同目录 app-debug.apk · 所有改动只在 C 工作区与 D:\AndroidDev，E 盘 / F 盘零写入</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BT Gamepad · 新布局交互预览</title>
+<style>
+  :root{
+    --bg:#0E1520; --card:#1B2B40; --pink:#F7B8CE; --blue:#8FCBEA;
+    --text:#EAF4FF; --hint:#7E93AC;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:24px 16px 40px; background:#080d14; color:var(--text);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+  }
+  h1{font-size:17px; font-weight:600; margin:0; letter-spacing:.5px}
+  .sub{font-size:12px; color:var(--hint); margin:-6px 0 4px; text-align:center; line-height:1.7}
+  .sub b{color:var(--pink); font-weight:600}
+  .sub i{color:var(--blue); font-style:normal}
+
+  /* ===== 手机横屏画面 ===== */
+  .screen{
+    position:relative; width:100%; max-width:920px; aspect-ratio:16/9;
+    background:var(--bg); border:1px solid #2B3D55; border-radius:14px;
+    overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:none;
+    box-shadow:0 18px 50px rgba(0,0,0,.55);
+  }
+  .pad{position:absolute; inset:0; display:flex}
+  .col{flex:1; position:relative; min-width:0}
+  .col.mid{display:flex; flex-direction:column}
+  .row{flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:0 4px; min-height:0}
+  .sp{flex:1}
+
+  /* 按键 */
+  .key{
+    flex:0 0 auto; width:44px; height:44px; border-radius:50%;
+    background:var(--card); border:1px solid #3A5876; color:var(--text);
+    font-size:14px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; transition:transform .06s, background .06s, color .06s;
+  }
+  .key.small{width:auto; height:30px; border-radius:8px; flex:1; font-size:11px; min-width:0}
+  .key.home{flex:0 0 90px; width:90px}
+  .key.on{background:var(--pink); color:#1B2347; border-color:var(--pink); transform:scale(.92)}
+  .key:active{transform:scale(.92)}
+
+  /* 摇杆 */
+  .stickcol{display:flex; align-items:center; justify-content:center; cursor:grab}
+  .stickcol:active{cursor:grabbing}
+  .stick{
+    position:relative; width:min(78%,150px); aspect-ratio:1; border-radius:50%;
+    border:3px solid rgba(143,203,234,.85); background:rgba(60,90,120,.18);
+  }
+  .stick::before,.stick::after{content:""; position:absolute; background:rgba(143,203,234,.28)}
+  .stick::before{left:0; right:0; top:50%; height:1px}
+  .stick::after{top:0; bottom:0; left:50%; width:1px}
+  .knob{
+    position:absolute; left:33%; top:33%; width:34%; height:34%; border-radius:50%;
+    background:var(--pink); box-shadow:0 2px 10px rgba(247,184,206,.35);
+  }
+
+  /* 触发胶囊 */
+  .pill{
+    position:absolute; top:6px; left:8px; z-index:5; height:30px; padding:0 12px;
+    display:flex; align-items:center; white-space:nowrap; max-width:70%;
+    background:rgba(14,21,32,.82); border:1px solid rgba(143,203,234,.32);
+    border-radius:15px; color:var(--hint); font-size:11px; cursor:pointer;
+  }
+  .pill:hover{border-color:var(--blue); color:var(--blue)}
+
+  /* 配置面板 */
+  .panel{
+    position:absolute; top:42px; left:10px; right:10px; z-index:6;
+    background:rgba(27,43,64,.96); border:1px solid rgba(143,203,234,.45);
+    border-radius:12px; padding:10px; display:none; flex-direction:column; gap:5px;
+    box-shadow:0 12px 34px rgba(0,0,0,.5);
+  }
+  .panel.open{display:flex}
+  .diag{font-size:11px; color:var(--blue); line-height:1.5}
+  .full{font-size:13px; color:var(--pink); line-height:1.5; margin-bottom:2px}
+  .spinner{
+    height:38px; background:var(--card); color:var(--hint); border:1px solid #3A5876;
+    border-radius:6px; font-size:12px; padding:0 10px; display:flex; align-items:center;
+  }
+  .btnrow{display:flex; gap:5px}
+  .cbtn{
+    flex:1; height:40px; background:var(--card); color:var(--text);
+    border:1px solid #3A5876; border-radius:8px; font-size:12px; cursor:pointer;
+  }
+  .cbtn:hover{border-color:var(--blue); color:var(--blue)}
+  .report{
+    font-family:ui-monospace,Consolas,monospace; font-size:17px; text-align:center;
+    color:var(--blue); letter-spacing:2px; padding-top:4px;
+  }
+  .reportnote{font-size:10px; color:var(--hint); text-align:center}
+
+  .legend{width:100%; max-width:920px; font-size:12px; color:var(--hint); line-height:1.9}
+  .legend b{color:var(--text); font-weight:600}
+  .legend span.p{color:var(--pink)} .legend span.b{color:var(--blue)}
+</style>
+</head>
+<body>
+
+<h1>新布局 · 1:1 交互预览</h1>
+<div class="sub">点左上角 <b>「设置 ▾」</b> 展开配置面板，再点一次收起。<br>
+摇杆可拖动、按键可按下，底部十六进制报文会实时变化 —— <i>和 APK 里的真实界面一致</i>。</div>
+
+<div class="screen">
+  <!-- 全屏手柄区 -->
+  <div class="pad">
+    <div class="col stickcol" id="stickL"><div class="stick"><div class="knob"></div></div></div>
+
+    <div class="col mid">
+      <div class="row"><div class="sp"></div><div class="key" data-dir="0">▲</div><div class="sp"></div></div>
+      <div class="row"><div class="key" data-dir="3">◀</div><div class="sp"></div><div class="key" data-dir="1">▶</div></div>
+      <div class="row"><div class="sp"></div><div class="key" data-dir="2">▼</div><div class="sp"></div></div>
+      <div class="row">
+        <div class="key small" data-bit="8">SEL</div>
+        <div class="key small" data-bit="10">L3</div>
+        <div class="key small" data-bit="11">R3</div>
+        <div class="key small" data-bit="9">STA</div>
+      </div>
+    </div>
+
+    <div class="col mid">
+      <div class="row">
+        <div class="key small" data-bit="6">L2</div>
+        <div class="key small" data-bit="4">L1</div>
+        <div class="key small" data-bit="5">R1</div>
+        <div class="key small" data-bit="7">R2</div>
+      </div>
+      <div class="row"><div class="sp"></div><div class="key" data-bit="3">Y</div><div class="sp"></div><div class="key" data-bit="2">X</div><div class="sp"></div></div>
+      <div class="row"><div class="sp"></div><div class="key" data-bit="0">A</div><div class="sp"></div><div class="key" data-bit="1">B</div><div class="sp"></div></div>
+      <div class="row"><div class="key small home" data-bit="12">HOME</div></div>
+    </div>
+
+    <div class="col stickcol" id="stickR"><div class="stick"><div class="knob"></div></div></div>
+  </div>
+
+  <!-- 隐藏式配置触发开关 -->
+  <div class="pill" id="miniStatus">设置 ▾  ·  HID 已注册 ✓</div>
+
+  <!-- 配置面板（默认隐藏） -->
+  <div class="panel" id="configPanel">
+    <div class="diag" id="diag">本机蓝牙名：HUAWEI P40  |  蓝牙：开  |  可被发现 ✓  |  HID 已注册 ✓</div>
+    <div class="full" id="statusFull">HID 设备已注册 ✓ 现在点「发现」，让电脑/电视来搜你的手机蓝牙名称</div>
+    <div class="spinner">（暂无已配对设备）</div>
+    <div class="btnrow">
+      <button class="cbtn" data-act="发现">发现</button>
+      <button class="cbtn" data-act="连接">连接</button>
+      <button class="cbtn" data-act="刷新">刷新</button>
+    </div>
+    <div class="btnrow">
+      <button class="cbtn" data-act="蓝牙">蓝牙</button>
+      <button class="cbtn" data-act="注销">注销</button>
+      <button class="cbtn" id="btnToggle">收起 ▴</button>
+    </div>
+    <div class="report" id="report">80 80 80 80 08 00 00</div>
+    <div class="reportnote">HID Input Report · X Y Rx Ry Hat Btn1-8 Btn9-16</div>
+  </div>
+</div>
+
+<div class="legend">
+  <b>改动点</b><br>
+  · <span class="p">配置全部收进隐藏面板</span>：诊断条、已配对设备下拉框、发现/连接/刷新/蓝牙/注销、报文显示，平时一个都不占位置。<br>
+  · <span class="b">手柄区吃满整屏</span>：根布局改成 FrameLayout 叠加，原来的顶部按钮行和底部报文区不再参与高度分配。<br>
+  · <span class="p">按键行按屏高 weight 均分</span>：不再用固定 dp 堆叠，屏幕再矮按钮也居中、不会溢出或互相盖住。<br>
+  · 面板展开时自身可点，<span class="b">不会穿透</span>到下面的手柄按键；胶囊放左上角，避开所有摇杆和按键热区。
+</div>
+
+<script>
+  const state = { x:0, y:0, rx:0, ry:0, hat:8, buttons:0 };
+  const dpad = [false,false,false,false];
+  const reportEl = document.getElementById('report');
+
+  const axis = v => Math.max(0, Math.min(255, Math.round(128 + Math.max(-1,Math.min(1,v))*127)));
+  function render(){
+    const b = [axis(state.x), axis(state.y), axis(state.rx), axis(state.ry), state.hat,
+               state.buttons & 255, (state.buttons >> 8) & 255];
+    reportEl.textContent = b.map(v => v.toString(16).toUpperCase().padStart(2,'0')).join(' ');
+  }
+  function updateHat(){
+    const [u,r,d,l] = dpad;
+    state.hat = (u&&r)?1 : (r&&d)?3 : (d&&l)?5 : (l&&u)?7 :
+                u?0 : r?2 : d?4 : l?6 : 8;
+    render();
+  }
+
+  // 普通按键
+  document.querySelectorAll('[data-bit]').forEach(el=>{
+    const bit = +el.dataset.bit;
+    const on  = ()=>{ state.buttons |= (1<<bit); el.classList.add('on'); render(); };
+    const off = ()=>{ state.buttons &= ~(1<<bit); el.classList.remove('on'); render(); };
+    el.addEventListener('pointerdown', e=>{ e.preventDefault(); el.setPointerCapture(e.pointerId); on(); });
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+  });
+
+  // 十字键
+  document.querySelectorAll('[data-dir]').forEach(el=>{
+    const i = +el.dataset.dir;
+    const on  = ()=>{ dpad[i]=true;  el.classList.add('on'); updateHat(); };
+    const off = ()=>{ dpad[i]=false; el.classList.remove('on'); updateHat(); };
+    el.addEventListener('pointerdown', e=>{ e.preventDefault(); el.setPointerCapture(e.pointerId); on(); });
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+  });
+
+  // 摇杆（整列都是触控区，和 APK 一致）
+  function bindStick(id, kx, ky){
+    const col = document.getElementById(id), knob = col.querySelector('.knob');
+    let active = false;
+    function move(e){
+      const r = col.getBoundingClientRect();
+      const cx = r.left + r.width/2, cy = r.top + r.height/2;
+      const rad = Math.max(1, Math.min(r.width, r.height)/2 - 14);
+      let dx = (e.clientX-cx)/rad, dy = (e.clientY-cy)/rad;
+      const len = Math.hypot(dx,dy);
+      if(len > 1){ dx/=len; dy/=len; }
+      state[kx]=dx; state[ky]=dy;
+      knob.style.transform = `translate(${dx*rad}px, ${dy*rad}px)`;
+      render();
+    }
+    col.addEventListener('pointerdown', e=>{ e.preventDefault(); active=true; col.setPointerCapture(e.pointerId); move(e); });
+    col.addEventListener('pointermove', e=>{ if(active) move(e); });
+    const up = ()=>{ active=false; state[kx]=0; state[ky]=0; knob.style.transform=''; render(); };
+    col.addEventListener('pointerup', up);
+    col.addEventListener('pointercancel', up);
+  }
+  bindStick('stickL','x','y');
+  bindStick('stickR','rx','ry');
+
+  // 配置面板开关
+  const pill = document.getElementById('miniStatus');
+  const panel = document.getElementById('configPanel');
+  const full = document.getElementById('statusFull');
+  let open = false;
+  function toggle(){
+    open = !open;
+    panel.classList.toggle('open', open);
+    pill.textContent = (open ? '收起 ▴  ·  ' : '设置 ▾  ·  ') + 'HID 已注册 ✓';
+  }
+  pill.addEventListener('click', toggle);
+  document.getElementById('btnToggle').addEventListener('click', toggle);
+
+  // 面板按钮只做状态演示
+  const msgs = {
+    '发现':'已弹出可被发现请求 → 点允许，然后去电脑蓝牙设置里搜「HUAWEI P40」',
+    '连接':'没有已配对主机，先点「发现」让电脑/电视来配对',
+    '刷新':'已重新注册 HID 设备 ✓',
+    '蓝牙':'已打开系统蓝牙设置',
+    '注销':'已注销 HID 设备，需要时点「刷新」重新注册'
+  };
+  document.querySelectorAll('[data-act]').forEach(b=>{
+    b.addEventListener('click', ()=>{ full.textContent = msgs[b.dataset.act]; });
+  });
+
+  render();
+</script>
+</body>
+</html>
